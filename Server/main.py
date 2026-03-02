@@ -1,21 +1,25 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
-from pydantic import EmailStr
-from fastapi import HTTPException
 
-import email_controller
+from controllers.user_controller import router as user_router
+from controllers.email_api import router as email_router
+from controllers.template_controller import router as template_router
+from controllers.resume_controller import router as resume_router
+import db
 
-app = FastAPI(title="Email Automation API", version="0.1.0")
+
+app = FastAPI(
+    title="Email Automation API",
+    version="0.1.0",
+    description="API for email automation with user and send tracking",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+)
 
 
 class Echo(BaseModel):
     message: str
-
-
-class SendEmail(BaseModel):
-    to_email: EmailStr
-    subject: str = "Hello from Email Automation"
-    body: str = "Hello! This is a test email."
 
 
 @app.get("/")
@@ -33,16 +37,15 @@ async def echo(payload: Echo):
     return {"echo": payload.message}
 
 
-@app.post("/send-email")
-async def send_email(payload: SendEmail):
-    try:
-        email_controller.send_simple_email(
-            to_email=payload.to_email, subject=payload.subject, body=payload.body
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+@app.on_event("startup")
+def on_startup():
+    db.init_db()
 
-    return {"status": "sent", "to": payload.to_email}
+
+app.include_router(user_router)
+app.include_router(email_router)
+app.include_router(template_router)
+app.include_router(resume_router)
 
 
 if __name__ == "__main__":
